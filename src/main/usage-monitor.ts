@@ -50,6 +50,8 @@ const planChecked = new Set<string>();
 
 let timer: ReturnType<typeof setInterval> | null = null;
 let passRunning = false;
+/** A manual refresh asked for during a pass; runs when that pass ends. */
+let refreshQueued = false;
 let listTargets: () => UsageTarget[] = () => [];
 let onChange: () => void = () => {};
 
@@ -245,6 +247,7 @@ async function fetchOne(folder: string): Promise<void> {
  */
 async function runPass(force: boolean): Promise<void> {
   if (passRunning) {
+    refreshQueued = refreshQueued || force;
     return;
   }
   passRunning = true;
@@ -276,6 +279,11 @@ async function runPass(force: boolean): Promise<void> {
   }
   finally {
     passRunning = false;
+  }
+
+  if (refreshQueued) {
+    refreshQueued = false;
+    await runPass(true);
   }
 }
 

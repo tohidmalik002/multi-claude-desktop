@@ -262,14 +262,13 @@ function meterColor(percent: number): string {
  * @param label - e.g. "5-hour".
  * @param limit - The limit, or null when not reported.
  * @param usage - The owning usage, for the reset fallback text.
- * @param isFable - Tints the label for the per-model row.
  * @returns Meter node.
  */
-function buildMeter(label: string, limit: UsageLimit | null, usage: ProfileUsage, isFable: boolean): HTMLElement {
+function buildMeter(label: string, limit: UsageLimit | null, usage: ProfileUsage): HTMLElement {
   const meter = element('div', 'meter');
 
   const head = element('div', 'meter-head');
-  head.append(element('span', `meter-label${isFable ? ' is-fable' : ''}`, label));
+  head.append(element('span', 'meter-label', label));
 
   const right = element('span', 'meter-right');
   if (limit) {
@@ -294,6 +293,83 @@ function buildMeter(label: string, limit: UsageLimit | null, usage: ProfileUsage
 
 
 /**
+ * Names the account limit that is used up right now, if any.
+ *
+ * Weekly wins over 5-hour, as it blocks for longer. A limit whose reset time
+ * has passed no longer counts, even before the next reading.
+ *
+ * @param usage - The profile's usage.
+ * @returns "Weekly limit", "5-hour limit", or null.
+ */
+function reachedLimit(usage: ProfileUsage): string | null {
+  const isFull = (limit: UsageLimit | null): boolean => limit !== null && limit.percent >= 100
+    && (limit.resetsAt === null || new Date(limit.resetsAt).getTime() > Date.now());
+
+  if (isFull(usage.weekly)) {
+    return 'Weekly limit';
+  }
+  return isFull(usage.fiveHour) ? '5-hour limit' : null;
+}
+
+
+/** localStorage key listing the profiles whose usage is expanded. */
+const EXPANDED_KEY = 'expanded-usage';
+
+
+/**
+ * Reads which profiles have their usage expanded.
+ *
+ * @returns Profile slugs.
+ */
+function expandedSlugs(): Set<string> {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(EXPANDED_KEY) ?? '[]') as string[]);
+  }
+  catch {
+    return new Set();
+  }
+}
+
+
+/**
+ * Builds the usage dropdown: a summary line that expands into the meters.
+ *
+ * @param slug - Profile slug, to remember the open state.
+ * @param usage - The profile's usage.
+ * @returns Dropdown node.
+ */
+function buildUsageDropdown(slug: string, usage: ProfileUsage): HTMLElement {
+  const details = element('details', 'usage-drop') as HTMLDetailsElement;
+  details.open = expandedSlugs().has(slug);
+
+  const summary = element('summary', 'usage-toggle');
+  summary.append(element('span', 'usage-title', 'Usage'));
+  const parts: string[] = [];
+  if (usage.fiveHour) {
+    parts.push(`5h ${Math.round(usage.fiveHour.percent)}%`);
+  }
+  if (usage.weekly) {
+    parts.push(`week ${Math.round(usage.weekly.percent)}%`);
+  }
+  summary.append(element('span', 'usage-summary', parts.join(' · ')));
+
+  details.append(summary, buildUsage(usage));
+  details.addEventListener('toggle', () => {
+    const slugs = expandedSlugs();
+    if (details.open) {
+      slugs.add(slug);
+    }
+    else {
+      slugs.delete(slug);
+    }
+    localStorage.setItem(EXPANDED_KEY, JSON.stringify([...slugs]));
+  });
+
+  return details;
+}
+
+
+/**
  * Builds the stacked meters for a profile's usage.
  *
  * @param usage - The profile's usage.
@@ -301,15 +377,32 @@ function buildMeter(label: string, limit: UsageLimit | null, usage: ProfileUsage
  */
 function buildUsage(usage: ProfileUsage): HTMLElement {
   const box = element('div', 'usage');
-  box.append(buildMeter('5-hour', usage.fiveHour, usage, false));
-  box.append(buildMeter('Weekly', usage.weekly, usage, false));
+  box.append(buildMeter('5-hour', usage.fiveHour, usage));
+  box.append(buildMeter('Weekly', usage.weekly, usage));
   if (usage.fable) {
-    box.append(buildMeter('Fable', usage.fable, usage, true));
+    box.append(buildMeter('Fable', usage.fable, usage));
   }
   if (usage.source === 'file' && !usage.plan) {
-    box.append(element('span', 'usage-hint', 'Quit and reopen from here for full usage'));
+    box.append(element('span', 'usage-hint', 'Quit it from the tray, then reopen it here for full usage'));
   }
   return box;
+}
+
+
+/**
+ * Picks the plan tag's colour class. Free and unknown plans stay grey.
+ *
+ * @param plan - Plan name, e.g. "Max 5x".
+ * @returns CSS class, or "".
+ */
+function planClass(plan: string): string {
+  if (/20x/i.test(plan)) {
+    return 'is-max-20x';
+  }
+  if (/max/i.test(plan)) {
+    return 'is-max';
+  }
+  return /pro/i.test(plan) ? 'is-pro' : '';
 }
 
 
@@ -320,12 +413,12 @@ function buildUsage(usage: ProfileUsage): HTMLElement {
  * @returns List item node.
  */
 function buildProfileItem(profile: ProfileView): HTMLLIElement {
-  const item = element('li') as HTMLLIElement;
-  const button = element('button', 'profile-item') as HTMLButtonElement;
+  const item = element('li', 'profile-item') as HTMLLIElement;
+  const button = element('button', 'profile-main') as HTMLButtonElement;
   button.type = 'button';
 
   if (profile.slug === selectedSlug) {
-    button.classList.add('is-selected');
+    item.classList.add('is-selected');
   }
 
   const usage = profile.usage;
@@ -354,18 +447,19 @@ function buildProfileItem(profile: ProfileView): HTMLLIElement {
   const top = element('span', 'profile-top');
   top.append(element('span', 'profile-name', profile.name));
   if (usage?.plan) {
-    top.append(element('span', `plan-tag${/max/i.test(usage.plan) ? ' is-max' : ''}`, usage.plan));
+    top.append(element('span', `plan-tag ${planClass(usage.plan)}`, usage.plan));
   }
   text.append(top);
 
   const meta = element('span', 'profile-meta');
   meta.append(element('span', dotClass), element('span', '', statusText));
+  const reached = usage && !expired ? reachedLimit(usage) : null;
+  if (reached) {
+    meta.append(element('span', 'limit-tag', reached));
+  }
   text.append(meta);
 
-  if (usage && !expired) {
-    text.append(buildUsage(usage));
-  }
-  else if (expired) {
+  if (expired) {
     text.append(element('span', 'profile-expired', 'Open this profile to sign in again'));
   }
 
@@ -375,6 +469,9 @@ function buildProfileItem(profile: ProfileView): HTMLLIElement {
     render();
   });
   item.append(button);
+  if (usage && !expired) {
+    item.append(buildUsageDropdown(profile.slug, usage));
+  }
 
   return item;
 }

@@ -129,16 +129,24 @@ button {
 }
 
 .profile-item {
+  margin-bottom: 2px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+
+.profile-main {
   display: flex;
   align-items: flex-start;
   gap: 10px;
   width: 100%;
-  margin-bottom: 2px;
-  padding: 9px 9px;
-  border: 1px solid transparent;
-  border-radius: 8px;
+  padding: 9px;
+  border: 0;
   background: transparent;
   text-align: left;
+}
+
+.profile-main:hover {
+  background: transparent;
 }
 
 .profile-item:hover {
@@ -211,8 +219,27 @@ button {
   color: var(--faint);
 }
 
+.plan-tag.is-pro {
+  color: #86b5dc;
+}
+
 .plan-tag.is-max {
-  color: #e0a083;
+  color: #b9a8e6;
+}
+
+.plan-tag.is-max-20x {
+  color: #e6c35c;
+}
+
+.limit-tag {
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: rgba(226, 80, 74, 0.16);
+  color: #ee8580;
+  font-size: 10px;
+  line-height: 16px;
+  white-space: nowrap;
 }
 
 .profile-expired {
@@ -220,6 +247,52 @@ button {
   margin-top: 6px;
   color: #e2706a;
   font-size: 10.5px;
+}
+
+.usage-drop {
+  /* Lines up with the name: item padding + avatar + gap. */
+  margin: -4px 9px 0 47px;
+  padding-bottom: 8px;
+}
+
+.usage-toggle {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 0;
+  color: var(--faint);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  list-style: none;
+  cursor: pointer;
+}
+
+.usage-toggle:hover {
+  color: var(--text);
+}
+
+.usage-title::after {
+  content: '';
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  margin: 0 0 2px 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+
+.usage-drop[open] .usage-title::after {
+  margin-bottom: 0;
+  transform: rotate(225deg);
+}
+
+.usage-summary {
+  margin-left: auto;
+}
+
+.usage-drop[open] .usage-summary {
+  display: none;
 }
 
 .usage-hint {
@@ -231,7 +304,6 @@ button {
 
 .usage {
   display: block;
-  margin-top: 7px;
 }
 
 .meter {
@@ -248,10 +320,6 @@ button {
 
 .meter-label {
   color: var(--muted);
-}
-
-.meter-label.is-fable {
-  color: #e0a083;
 }
 
 .meter-right {
