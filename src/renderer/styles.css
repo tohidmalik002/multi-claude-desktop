@@ -130,11 +130,11 @@ button {
 
 .profile-item {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 10px;
   width: 100%;
   margin-bottom: 2px;
-  padding: 7px 9px;
+  padding: 9px 9px;
   border: 1px solid transparent;
   border-radius: 8px;
   background: transparent;
@@ -183,6 +183,92 @@ button {
 }
 
 .dot.is-live {
+  background: var(--green);
+}
+
+.dot.is-signed {
+  background: var(--green);
+}
+
+.dot.is-expired {
+  background: #e2504a;
+}
+
+.profile-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.profile-top .profile-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.plan-tag {
+  flex: 0 0 auto;
+  font-size: 10px;
+  color: var(--faint);
+}
+
+.plan-tag.is-max {
+  color: #e0a083;
+}
+
+.profile-expired {
+  display: block;
+  margin-top: 6px;
+  color: #e2706a;
+  font-size: 10.5px;
+}
+
+.usage {
+  display: block;
+  margin-top: 7px;
+}
+
+.meter {
+  margin-top: 6px;
+}
+
+.meter-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 3px;
+  font-size: 10.5px;
+}
+
+.meter-label {
+  color: var(--muted);
+}
+
+.meter-label.is-fable {
+  color: #e0a083;
+}
+
+.meter-right {
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.meter-right b {
+  margin-right: 5px;
+  color: var(--text);
+  font-weight: 500;
+}
+
+.meter-bar {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
   background: var(--green);
 }
 

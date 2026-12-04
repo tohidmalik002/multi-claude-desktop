@@ -284,6 +284,7 @@ export function listProfiles(): Profile[] {
         name: toHandle(manifest[slug]) || slug,
         folder,
         accountId: readAccountId(folder),
+        usage: null,
         lastUsed: recorded[slug],
       };
     })
@@ -313,7 +314,7 @@ export function createProfile(rawName: string): CreatedProfile {
   writeManifest(manifest);
   markUsed(slug);
 
-  return { slug, name, folder, accountId: readAccountId(folder), created };
+  return { slug, name, folder, accountId: readAccountId(folder), usage: null, created };
 }
 
 /**

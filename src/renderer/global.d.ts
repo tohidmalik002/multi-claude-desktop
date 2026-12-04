@@ -4,18 +4,37 @@
  * src/shared, so keep this in sync with src/shared/types.ts by hand.
  */
 
+/** One limit window: percent used and when it resets. */
+interface UsageLimit {
+  percent: number;
+  resetsAt: string | null;
+}
+
+/** A profile's plan usage, as shown in the sidebar. */
+interface ProfileUsage {
+  plan: string | null;
+  fiveHour: UsageLimit | null;
+  weekly: UsageLimit | null;
+  fable: UsageLimit | null;
+  fetchedAt: number;
+  source: 'live' | 'file';
+  expired: boolean;
+}
+
 /** One profile as stored on disk. */
 interface Profile {
   slug: string;
   name: string;
   folder: string;
   accountId: string | null;
+  usage: ProfileUsage | null;
   lastUsed: number;
 }
 
 /** A profile as shown in the window, with live status. */
 interface ProfileView extends Profile {
   desktopOpen: boolean;
+  refreshingUsage: boolean;
   shortcutCount: number;
 }
 

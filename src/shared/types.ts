@@ -5,18 +5,50 @@
  * src/renderer), so src/renderer/global.d.ts keeps a mirror of these types.
  */
 
+/** One limit window: percent used and when it resets. */
+export interface UsageLimit {
+  /** Percent of the limit used, 0–100 (may carry one decimal). */
+  percent: number;
+  /** ISO timestamp when this window resets, or null when not reported. */
+  resetsAt: string | null;
+}
+
+/**
+ * A profile's plan usage, as shown in the sidebar.
+ *
+ * `source` is "live" when read straight from claude.ai, or "file" when taken
+ * from the reading the profile's own Claude last saved (used while the profile
+ * is open and its cookie store is locked). `expired` means the saved login no
+ * longer works, so the numbers cannot be refreshed until the profile is opened.
+ */
+export interface ProfileUsage {
+  /** Plan label, e.g. "Pro", "Max 5x", or null until known. */
+  plan: string | null;
+  fiveHour: UsageLimit | null;
+  weekly: UsageLimit | null;
+  /** Per-model weekly limit on Max plans (Fable); null on Pro. */
+  fable: UsageLimit | null;
+  /** Epoch ms of the reading these numbers come from. */
+  fetchedAt: number;
+  source: 'live' | 'file';
+  expired: boolean;
+}
+
 /** One profile as stored on disk. */
 export interface Profile {
   slug: string;
   name: string;
   folder: string;
   accountId: string | null;
+  usage: ProfileUsage | null;
   lastUsed: number;
 }
 
 /** A profile as shown in the window, with live status. */
 export interface ProfileView extends Profile {
   desktopOpen: boolean;
+  /** True while a usage refresh for this profile is in flight. */
+  refreshingUsage: boolean;
   shortcutCount: number;
 }
 

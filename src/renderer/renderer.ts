@@ -193,6 +193,132 @@ function ensureSelection(): void {
  * @param profile - Profile record from the main process.
  * @returns List item ready to append.
  */
+/**
+ * Describes how long ago a time was, e.g. "just now", "12 min ago".
+ *
+ * @param epochMs - Past time in epoch ms.
+ * @returns Short relative label.
+ */
+function timeAgo(epochMs: number): string {
+  const minutes = Math.max(0, Math.round((Date.now() - epochMs) / 60000));
+  if (minutes < 1) {
+    return 'just now';
+  }
+  if (minutes < 60) {
+    return `${minutes} min ago`;
+  }
+  const hours = Math.round(minutes / 60);
+  if (hours < 48) {
+    return `${hours}h ago`;
+  }
+  return `${Math.round(hours / 24)} days ago`;
+}
+
+
+/**
+ * Formats when a limit resets, counting down from now.
+ *
+ * @param usage - The profile's usage (its source decides the fallback text).
+ * @param limit - The limit, or null.
+ * @returns e.g. "resets 3h 58m", "cached", or "—".
+ */
+function formatReset(usage: ProfileUsage, limit: UsageLimit | null): string {
+  if (limit && limit.resetsAt) {
+    const ms = new Date(limit.resetsAt).getTime() - Date.now();
+    if (ms <= 0) {
+      return 'resets soon';
+    }
+    const minutes = Math.round(ms / 60000);
+    if (minutes < 60) {
+      return `resets ${minutes}m`;
+    }
+    const hours = Math.floor(minutes / 60);
+    if (hours < 48) {
+      return `resets ${hours}h ${minutes % 60}m`;
+    }
+    return `resets ${Math.floor(hours / 24)}d ${hours % 24}h`;
+  }
+  return usage.source === 'file' ? 'cached' : '—';
+}
+
+
+/**
+ * Picks the bar colour for a usage percentage.
+ *
+ * @param percent - Percent used.
+ * @returns CSS variable reference.
+ */
+function meterColor(percent: number): string {
+  if (percent >= 100) {
+    return 'var(--accent)';
+  }
+  if (percent >= 80) {
+    return 'var(--warn)';
+  }
+  return 'var(--green)';
+}
+
+
+/**
+ * Builds one usage meter: a header line and a bar.
+ *
+ * @param label - e.g. "5-hour".
+ * @param limit - The limit, or null when not reported.
+ * @param usage - The owning usage, for the reset fallback text.
+ * @param isFable - Tints the label for the per-model row.
+ * @returns Meter node.
+ */
+function buildMeter(label: string, limit: UsageLimit | null, usage: ProfileUsage, isFable: boolean): HTMLElement {
+  const meter = element('div', 'meter');
+
+  const head = element('div', 'meter-head');
+  head.append(element('span', `meter-label${isFable ? ' is-fable' : ''}`, label));
+
+  const right = element('span', 'meter-right');
+  if (limit) {
+    right.append(element('b', '', `${Math.round(limit.percent)}%`));
+  }
+  right.append(element('span', 'meter-reset', limit ? formatReset(usage, limit) : '—'));
+  head.append(right);
+  meter.append(head);
+
+  const bar = element('div', 'meter-bar');
+  const fill = element('span', 'meter-fill');
+  const pct = limit ? Math.min(100, Math.max(0, limit.percent)) : 0;
+  fill.style.width = `${pct}%`;
+  if (limit) {
+    fill.style.background = meterColor(pct);
+  }
+  bar.append(fill);
+  meter.append(bar);
+
+  return meter;
+}
+
+
+/**
+ * Builds the stacked meters for a profile's usage.
+ *
+ * @param usage - The profile's usage.
+ * @returns Container node.
+ */
+function buildUsage(usage: ProfileUsage): HTMLElement {
+  const box = element('div', 'usage');
+  box.append(buildMeter('5-hour', usage.fiveHour, usage, false));
+  box.append(buildMeter('Weekly', usage.weekly, usage, false));
+  if (usage.fable) {
+    box.append(buildMeter('Fable · weekly', usage.fable, usage, true));
+  }
+  return box;
+}
+
+
+/**
+ * Builds one sidebar entry: avatar, name, plan, status and usage.
+ *
+ * @param profile - Profile to render.
+ * @returns List item node.
+ */
 function buildProfileItem(profile: ProfileView): HTMLLIElement {
   const item = element('li') as HTMLLIElement;
   const button = element('button', 'profile-item') as HTMLButtonElement;
@@ -202,20 +328,46 @@ function buildProfileItem(profile: ProfileView): HTMLLIElement {
     button.classList.add('is-selected');
   }
 
-  const status = profile.desktopOpen
-    ? 'running'
-    : (profile.accountId ? shortId(profile.accountId) : 'not signed in');
+  const usage = profile.usage;
+  const expired = usage?.expired ?? false;
+
+  let statusText: string;
+  let dotClass = 'dot';
+  if (expired) {
+    statusText = 'Login expired';
+    dotClass = 'dot is-expired';
+  }
+  else if (profile.desktopOpen) {
+    statusText = usage?.source === 'file' ? `Open · ${timeAgo(usage.fetchedAt)}` : 'Open';
+    dotClass = 'dot is-live';
+  }
+  else if (profile.accountId) {
+    statusText = profile.refreshingUsage ? 'Refreshing…' : 'Signed in';
+    dotClass = 'dot is-signed';
+  }
+  else {
+    statusText = 'Not signed in';
+  }
 
   const text = element('span', 'profile-text');
-  text.append(element('span', 'profile-name', profile.name));
+
+  const top = element('span', 'profile-top');
+  top.append(element('span', 'profile-name', profile.name));
+  if (usage?.plan) {
+    top.append(element('span', `plan-tag${/max/i.test(usage.plan) ? ' is-max' : ''}`, usage.plan));
+  }
+  text.append(top);
 
   const meta = element('span', 'profile-meta');
-  const dot = element('span', 'dot');
-  if (profile.desktopOpen) {
-    dot.classList.add('is-live');
-  }
-  meta.append(dot, element('span', '', status));
+  meta.append(element('span', dotClass), element('span', '', statusText));
   text.append(meta);
+
+  if (usage && !expired) {
+    text.append(buildUsage(usage));
+  }
+  else if (expired) {
+    text.append(element('span', 'profile-expired', 'Open this profile to sign in again'));
+  }
 
   button.append(element('span', `avatar ${avatarClass(profile.slug)}`, initials(profile.name)), text);
   button.addEventListener('click', () => {
@@ -411,7 +563,8 @@ function renderDetail(): void {
  * @returns
  */
 function render(): void {
-  const stateKey = JSON.stringify(state);
+  // The minute is part of the key so "resets 3h 58m" and "12 min ago" keep counting.
+  const stateKey = `${Math.floor(Date.now() / 30000)}:${JSON.stringify(state)}`;
   if (stateKey === renderedStateKey && selectedSlug === renderedSelection) {
     return;
   }
@@ -625,6 +778,8 @@ function bindEvents(): void {
 async function start(): Promise<void> {
   bindEvents();
   await reload();
+  // Keep the relative "resets" and "ago" labels ticking without new data.
+  setInterval(render, 30000);
 }
 
 start().catch((error: unknown) => showToast(error instanceof Error ? error.message : String(error), true));

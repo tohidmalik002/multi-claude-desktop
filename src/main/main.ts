@@ -16,9 +16,14 @@ import * as platform from './platform';
 import * as profiles from './profiles';
 import * as settings from './settings';
 import * as shortcuts from './shortcuts';
+import * as usage from './usage';
+import * as usageMonitor from './usage-monitor';
+import * as cookieVault from './cookie-vault';
 import type { AppState, Profile } from '../shared/types';
 
 const STATE_REFRESH_MS = 2000;
+/** Longest a launch waits for the cookie copy to be taken. */
+const SNAPSHOT_WAIT_MS = 3000;
 
 const REPO_URL = 'https://github.com/tohidmalik002/multi-claude-desktop';
 
@@ -210,7 +215,9 @@ function buildState(): AppState {
     appVersion: app.getVersion(),
     profiles: profiles.listProfiles().map((profile) => ({
       ...profile,
+      usage: usageMonitor.usageFor(profile.folder),
       desktopOpen: isDesktopRunning(profile.folder),
+      refreshingUsage: usageMonitor.isRefreshing(profile.folder),
       shortcutCount: shortcuts.listShortcuts(profile).length,
     })),
   };
@@ -261,7 +268,16 @@ function registerHandlers(): void {
     return profile;
   });
 
-  ipcMain.handle('profiles:open', (_event, slug: string) => {
+  ipcMain.handle('profiles:open', async (_event, slug: string) => {
+    // Last chance to copy the cookies before Claude locks them; capped so a
+    // slow first key unwrap never holds up the launch for long.
+    const folder = profiles.folderFor(slug);
+    if (!isDesktopRunning(folder)) {
+      await Promise.race([
+        usage.snapshotCookies(folder),
+        new Promise((resolve) => setTimeout(resolve, SNAPSHOT_WAIT_MS)),
+      ]);
+    }
     openInDesktop(slug);
     profiles.markUsed(slug);
     setTimeout(() => refreshDesktopState(), 2500);
@@ -299,6 +315,7 @@ function registerHandlers(): void {
       throw new Error(`Could not move ${profile.name} to the Recycle Bin. If its Claude still runs in the tray, quit it there and try again. (${error instanceof Error ? error.message : String(error)})`);
     }
 
+    cookieVault.drop(profile.folder);
     pushState();
     return { deleted: true, name: profile.name };
   });
@@ -331,6 +348,8 @@ function registerHandlers(): void {
 
   ipcMain.handle('profiles:refresh', async () => {
     await refreshDesktopState();
+    // Force a usage refresh of every profile; updates stream in via pushState.
+    void usageMonitor.refreshNow();
     return buildState();
   });
 
@@ -370,6 +389,14 @@ app.whenReady().then(async () => {
   await refreshDesktopState();
   createWindow();
 
+  usageMonitor.start(
+    () => profiles.listProfiles().map((profile) => ({
+      folder: profile.folder,
+      open: isDesktopRunning(profile.folder),
+    })),
+    () => pushState(),
+  );
+
   setInterval(() => {
     if (mainWindow && !mainWindow.isDestroyed()) {
       refreshDesktopState();
@@ -385,5 +412,6 @@ app.whenReady().then(async () => {
 
 
 app.on('window-all-closed', () => {
+  usageMonitor.stop();
   app.quit();
 });
