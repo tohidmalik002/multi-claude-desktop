@@ -2,7 +2,7 @@
   "name": "multi-claude-desktop",
   "productName": "Multi Claude Desktop",
   "version": "0.1.3",
-  "description": "Run several Claude Desktop accounts side by side, one isolated profile folder each",
+  "description": "Run multiple Claude Desktop accounts side by side on Windows, with live usage limits for each",
   "author": "tohidmalik002 (https://github.com/tohidmalik002)",
   "homepage": "https://github.com/tohidmalik002/multi-claude-desktop",
   "bugs": {
@@ -14,7 +14,7 @@
     "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json && tsc -p tsconfig.renderer.json && node scripts/copy-assets.js",
     "start": "npm run build && electron .",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.renderer.json --noEmit",
-    "package": "npm run build && electron-packager . \"Multi Claude Desktop\" --platform=win32 --arch=x64 --out=release --overwrite --asar --executable-name=\"Multi Claude Desktop\" --icon=assets/icon.ico --ignore=^/src --ignore=^/scripts --ignore=^/release --ignore=^/tsconfig",
+    "package": "npm run build && electron-packager . \"Multi Claude Desktop\" --platform=win32 --arch=x64 --out=release --overwrite --asar --executable-name=\"Multi Claude Desktop\" --icon=assets/icon.ico --ignore=^/src --ignore=^/scripts --ignore=^/docs --ignore=^/release --ignore=^/tsconfig",
     "icon": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-icon.ps1"
   },
   "devDependencies": {

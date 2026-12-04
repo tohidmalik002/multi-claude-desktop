@@ -1,10 +1,20 @@
 # 🗂️ Multi Claude Desktop
 
-A small **desktop launcher** that runs several **Claude Desktop** accounts side by side,
-each in its own isolated profile folder.
+**Run multiple Claude Desktop accounts side by side on Windows**, without signing out, and see
+the usage limits of every account in one place.
+
+![Multi Claude Desktop showing four Claude accounts with their plans and usage limits](docs/screenshot.png)
+
+- **Use several Claude accounts at once**: work, personal and client accounts, each in its own window.
+- **See your usage limits**: 5-hour, weekly and Fable usage for each account, and when they reset.
+- **Keep everything separate**: logins, Claude Code sessions and MCP settings never mix.
+
+[**Download for Windows**](https://github.com/tohidmalik002/multi-claude-desktop/releases/latest) · free, portable, no installer
 
 Built with **Electron + TypeScript**. No accounts of its own and no tracking. Its only network
 calls ask claude.ai for your plan usage; see [Plan usage](#plan-usage).
+
+> Unofficial project, not affiliated with or endorsed by Anthropic.
 
 Made by [**@tohidmalik002**](https://github.com/tohidmalik002) · License: MIT · Platform: Windows 10/11 (Linux experimental)
 
@@ -24,6 +34,7 @@ If you find it useful, please give the repo a ⭐. Bug reports and ideas are wel
 - [How it works](#how-it-works)
 - [Where data lives](#where-data-lives)
 - [Project structure](#project-structure)
+- [FAQ](#faq)
 - [Troubleshooting](#troubleshooting)
 - [Roadmap](#roadmap)
 - [Author](#author)
@@ -215,6 +226,22 @@ multi-claude-desktop/
 ├─ package.json
 └─ LICENSE
 ```
+
+## FAQ
+
+**How do I use two Claude accounts on one PC?**
+Create a profile for each account, launch both, and sign in once in each. They stay signed in
+and run at the same time.
+
+**Can I see how much of my Claude limit is left?**
+Yes. Each profile shows its 5-hour and weekly usage and when they reset. A red tag appears when a
+limit is used up.
+
+**Does it work with Claude Code and MCP servers?**
+Yes. Each profile keeps its own Claude Code sessions from the desktop app and its own MCP config.
+
+**Does it work on a Mac?**
+No. It runs on Windows 10 and 11, with experimental Linux support.
 
 ## Troubleshooting
 
