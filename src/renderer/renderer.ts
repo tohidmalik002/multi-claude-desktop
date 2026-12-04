@@ -216,11 +216,11 @@ function timeAgo(epochMs: number): string {
 
 
 /**
- * Formats when a limit resets, counting down from now.
+ * Formats when a limit resets: a countdown within a day, else day and time.
  *
  * @param usage - The profile's usage (its source decides the fallback text).
  * @param limit - The limit, or null.
- * @returns e.g. "resets 3h 58m", "cached", or "—".
+ * @returns e.g. "resets 3h 58m", "resets Mon 4:51 PM", "not started", or "".
  */
 function formatReset(usage: ProfileUsage, limit: UsageLimit | null): string {
   if (limit && limit.resetsAt) {
@@ -233,12 +233,16 @@ function formatReset(usage: ProfileUsage, limit: UsageLimit | null): string {
       return `resets ${minutes}m`;
     }
     const hours = Math.floor(minutes / 60);
-    if (hours < 48) {
+    if (hours < 24) {
       return `resets ${hours}h ${minutes % 60}m`;
     }
-    return `resets ${Math.floor(hours / 24)}d ${hours % 24}h`;
+    // The server's time can be a fraction off the minute, so round it.
+    const at = new Date(Math.round(new Date(limit.resetsAt).getTime() / 60000) * 60000);
+    return `resets ${at.toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}`;
   }
-  return usage.source === 'file' ? 'cached' : '—';
+  // Live data without a reset time means the window has not begun; the history
+  // file never has reset times, so it says nothing either way.
+  return usage.source === 'live' ? 'not started' : '';
 }
 
 
@@ -307,7 +311,10 @@ function buildUsage(usage: ProfileUsage): HTMLElement {
   box.append(buildMeter('5-hour', usage.fiveHour, usage, false));
   box.append(buildMeter('Weekly', usage.weekly, usage, false));
   if (usage.fable) {
-    box.append(buildMeter('Fable · weekly', usage.fable, usage, true));
+    box.append(buildMeter('Fable', usage.fable, usage, true));
+  }
+  if (usage.source === 'file' && !usage.plan) {
+    box.append(element('span', 'usage-hint', 'Quit and reopen from here to see plan and resets'));
   }
   return box;
 }

@@ -3,7 +3,8 @@
 A small **desktop launcher** that runs several **Claude Desktop** accounts side by side,
 each in its own isolated profile folder.
 
-Built with **Electron + TypeScript**. No accounts of its own, no tracking, no network calls.
+Built with **Electron + TypeScript**. No accounts of its own and no tracking. Its only network
+calls ask claude.ai for your plan usage; see [Plan usage](#plan-usage).
 
 Made by [**@tohidmalik002**](https://github.com/tohidmalik002) · License: MIT · Platform: Windows 10/11 (Linux experimental)
 
@@ -49,6 +50,7 @@ the folders and starts the real Claude Desktop; it has no chat UI of its own.
 | **Side by side** | Run several accounts at once, each in its own Claude window. |
 | **Last used first** | The profile list is sorted by when you last launched each one. |
 | **Status at a glance** | Shows which profiles have a window open and which account each is signed in to. |
+| **Plan usage** | Shows each account's plan, 5-hour, weekly and Fable usage, and when they reset. |
 | **Desktop shortcuts** | **Add to desktop** creates a shortcut that opens Claude straight into that profile; click again for another copy. |
 | **Safe delete** | Deleting a profile moves its folder to the Recycle Bin, so it can be restored. |
 | **First-run setup** | Asks where profiles are stored (default `<home>\claude-accounts`) before anything is created. |
@@ -151,6 +153,18 @@ and reads each profile's signed-in account from its `config.json`.
 The UI talks to the main process only through a small `contextBridge` API, with
 `contextIsolation` on, `nodeIntegration` off and a strict CSP.
 
+### Plan usage
+
+To show usage, the launcher reads each profile's own claude.ai cookies on your PC and sends
+them only to claude.ai, the same request its usage page makes. It does this when the launcher
+opens, every 10 minutes while it stays open, and when you press **Refresh**.
+
+Claude locks its cookies while it runs, so the launcher keeps a copy for open profiles,
+encrypted by Windows for your user account. A profile opened before the launcher could make
+that copy shows percentages only: quit it and reopen it from the launcher once.
+
+This is not an official API, so it can stop working if claude.ai changes.
+
 ## Where data lives
 
 | What | Where |
@@ -159,6 +173,8 @@ The UI talks to the main process only through a small `contextBridge` API, with
 | One profile | `<library>\claude-work\` |
 | Profile names and last-use times | `<library>\profiles.json`, `<library>\last-used.json` |
 | Launcher settings | `%APPDATA%\Multi Claude Desktop\settings.json` |
+| Last usage readings | `%APPDATA%\Multi Claude Desktop\usage-cache.json` |
+| Encrypted cookie copies | `%APPDATA%\Multi Claude Desktop\cookie-vault.json` |
 
 Set `CLAUDE_PROFILES_ROOT` to choose the library folder without the setup screen.
 
@@ -176,7 +192,11 @@ multi-claude-desktop/
 │  │  ├─ platform.ts       # OS lookups: Claude executable, running windows, launch flags
 │  │  ├─ profiles.ts       # profile folders, names, last-use order, delete
 │  │  ├─ settings.ts       # library folder choice
-│  │  └─ shortcuts.ts      # desktop shortcuts (.lnk / .desktop)
+│  │  ├─ shortcuts.ts      # desktop shortcuts (.lnk / .desktop)
+│  │  ├─ cookies.ts        # reads a closed profile's claude.ai cookies
+│  │  ├─ cookie-vault.ts   # encrypted cookie copies for open profiles
+│  │  ├─ usage.ts          # fetches plan usage from claude.ai
+│  │  └─ usage-monitor.ts  # refresh schedule and cache
 │  ├─ preload/
 │  │  └─ preload.ts        # secure window.claudeProfiles bridge (contextBridge)
 │  ├─ renderer/            # UI (sandboxed browser context)

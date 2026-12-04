@@ -222,6 +222,13 @@ button {
   font-size: 10.5px;
 }
 
+.usage-hint {
+  display: block;
+  margin-top: 6px;
+  color: var(--faint);
+  font-size: 10.5px;
+}
+
 .usage {
   display: block;
   margin-top: 7px;
@@ -248,8 +255,13 @@ button {
 }
 
 .meter-right {
+  white-space: nowrap;
   color: var(--faint);
   font-variant-numeric: tabular-nums;
+}
+
+.meter-right b:has(+ .meter-reset:empty) {
+  margin-right: 0;
 }
 
 .meter-right b {

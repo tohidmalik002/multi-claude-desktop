@@ -130,7 +130,11 @@ function openInDesktop(slug: string): string {
     throw new Error('Claude Desktop was not found. Set CLAUDE_DESKTOP_EXECUTABLE to its full path.');
   }
 
-  const child = spawn(executable, platform.desktopLaunchArgs(profiles.folderFor(slug)), {
+  const folder = profiles.folderFor(slug);
+  const child = spawn(executable, platform.desktopLaunchArgs(folder), {
+    // Otherwise Claude inherits the launcher's folder and locks it, so the
+    // launcher cannot be replaced while any profile runs.
+    cwd: folder,
     detached: true,
     stdio: 'ignore',
   });
@@ -219,7 +223,9 @@ function buildState(): AppState {
       desktopOpen: isDesktopRunning(profile.folder),
       refreshingUsage: usageMonitor.isRefreshing(profile.folder),
       shortcutCount: shortcuts.listShortcuts(profile).length,
-    })),
+    }))
+      // Expired logins go last; the sort is stable, so the rest keep their order.
+      .sort((left, right) => Number(left.usage?.expired ?? false) - Number(right.usage?.expired ?? false)),
   };
 }
 

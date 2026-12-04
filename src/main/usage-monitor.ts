@@ -178,7 +178,8 @@ function updateFromFile(folder: string): void {
     fable: file.fable ? { percent: file.fable.percent, resetsAt: prev?.fable?.resetsAt ?? null } : (prev?.fable ?? null),
     fetchedAt: file.fetchedAt,
     source: 'file',
-    expired: prev?.expired ?? false,
+    // Claude saved a reading after the login was found expired: it works again.
+    expired: false,
   });
 }
 
@@ -213,8 +214,9 @@ async function fetchOne(folder: string): Promise<void> {
           fiveHour: prev?.fiveHour ?? null,
           weekly: prev?.weekly ?? null,
           fable: prev?.fable ?? null,
-          fetchedAt: prev?.fetchedAt ?? Date.now(),
-          source: prev?.source ?? 'live',
+          // When the expiry was seen, so updateFromFile can spot a newer sign-in.
+          fetchedAt: Date.now(),
+          source: 'live',
           expired: true,
         });
       }
@@ -257,7 +259,9 @@ async function runPass(force: boolean): Promise<void> {
         continue;
       }
       if (!shouldFetch(target.folder, force)) {
-        if (target.open) {
+        // An expired one may have signed in again since (even from the tray,
+        // where it does not count as open); its own history file tells.
+        if (target.open || cache.get(target.folder)?.expired) {
           updateFromFile(target.folder);
           onChange();
         }
