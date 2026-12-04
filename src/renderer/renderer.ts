@@ -216,29 +216,22 @@ function timeAgo(epochMs: number): string {
 
 
 /**
- * Formats when a limit resets: a countdown within a day, else day and time.
+ * Formats when a limit resets: the time, with the day unless it is today.
  *
  * @param usage - The profile's usage (its source decides the fallback text).
  * @param limit - The limit, or null.
- * @returns e.g. "resets 3h 58m", "resets Mon 4:51 PM", "not started", or "".
+ * @returns e.g. "4:51 PM", "Mon 4:51 PM", "not started", or "".
  */
 function formatReset(usage: ProfileUsage, limit: UsageLimit | null): string {
   if (limit && limit.resetsAt) {
-    const ms = new Date(limit.resetsAt).getTime() - Date.now();
-    if (ms <= 0) {
-      return 'resets soon';
-    }
-    const minutes = Math.round(ms / 60000);
-    if (minutes < 60) {
-      return `resets ${minutes}m`;
-    }
-    const hours = Math.floor(minutes / 60);
-    if (hours < 24) {
-      return `resets ${hours}h ${minutes % 60}m`;
-    }
     // The server's time can be a fraction off the minute, so round it.
     const at = new Date(Math.round(new Date(limit.resetsAt).getTime() / 60000) * 60000);
-    return `resets ${at.toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}`;
+    const now = new Date();
+    if (at <= now) {
+      return 'soon';
+    }
+    const weekday = at.toDateString() === now.toDateString() ? undefined : 'short' as const;
+    return at.toLocaleString('en-US', { weekday, hour: 'numeric', minute: '2-digit' });
   }
   // Live data without a reset time means the window has not begun; the history
   // file never has reset times, so it says nothing either way.
@@ -314,7 +307,7 @@ function buildUsage(usage: ProfileUsage): HTMLElement {
     box.append(buildMeter('Fable', usage.fable, usage, true));
   }
   if (usage.source === 'file' && !usage.plan) {
-    box.append(element('span', 'usage-hint', 'Quit and reopen from here to see plan and resets'));
+    box.append(element('span', 'usage-hint', 'Quit and reopen from here for full usage'));
   }
   return box;
 }
@@ -570,7 +563,7 @@ function renderDetail(): void {
  * @returns
  */
 function render(): void {
-  // The minute is part of the key so "resets 3h 58m" and "12 min ago" keep counting.
+  // The minute is part of the key so reset and "12 min ago" labels stay current.
   const stateKey = `${Math.floor(Date.now() / 30000)}:${JSON.stringify(state)}`;
   if (stateKey === renderedStateKey && selectedSlug === renderedSelection) {
     return;
@@ -785,7 +778,7 @@ function bindEvents(): void {
 async function start(): Promise<void> {
   bindEvents();
   await reload();
-  // Keep the relative "resets" and "ago" labels ticking without new data.
+  // Keep the reset and "ago" labels current without new data.
   setInterval(render, 30000);
 }
 
